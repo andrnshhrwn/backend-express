@@ -2,11 +2,12 @@ import type { Prisma } from "../../generated/prisma-mysql/client";
 import { AppError } from "../../shared/errors/app-error";
 import type { AuthUser } from "../../middlewares/authenticate";
 import { laporanRepository } from "./laporan.repository";
+
 import {
   createExcelFile,
   formatDateOnly,
   formatDateTimeWib,
-} from "./laporan.export";
+} from "./laporan.export.js";
 
 interface BaseQuery {
   dari?: string;
@@ -24,6 +25,7 @@ interface PenugasanQuery extends BaseQuery {
 interface PenggantianQuery extends BaseQuery {
   status_validasi?: "menunggu" | "disetujui" | "ditolak";
   tahap_penggantian?: "data_wm_lama" | "menunggu_validasi";
+  search?: string;
 }
 
 function dateOnlyRange(dari?: string, sampai?: string) {
@@ -106,8 +108,36 @@ function buildPenggantianWhere(
   id_unit: string | undefined,
   q: PenggantianQuery,
 ): Prisma.PenggantianWmWhereInput {
+  const search = q.search?.trim();
+
   return {
-    ...(id_unit ? { penugasan: { is: { id_unit } } } : {}),
+    ...(id_unit || search
+      ? {
+          penugasan: {
+            is: {
+              ...(id_unit ? { id_unit } : {}),
+              ...(search
+                ? {
+                    pelanggan: {
+                      OR: [
+                        {
+                          nama: {
+                            contains: search,
+                          },
+                        },
+                        {
+                          id_pelanggan_pdam: {
+                            contains: search,
+                          },
+                        },
+                      ],
+                    },
+                  }
+                : {}),
+            },
+          },
+        }
+      : {}),
     ...(q.status_validasi ? { status_validasi: q.status_validasi } : {}),
     ...(q.tahap_penggantian ? { tahap_penggantian: q.tahap_penggantian } : {}),
     ...(q.dari || q.sampai

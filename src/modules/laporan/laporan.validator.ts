@@ -29,5 +29,6 @@ export const penggantianQuerySchema = base
   .extend({
     status_validasi: z.enum(["menunggu", "disetujui", "ditolak"]).optional(),
     tahap_penggantian: z.enum(["data_wm_lama", "menunggu_validasi"]).optional(),
+    search: z.string().trim().max(100).optional(),
   })
   .refine(periodeValid, periodeMessage);
