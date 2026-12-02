@@ -15,11 +15,11 @@ export const penugasanRepository = {
           ? { id_teknisi: scope.id_teknisi }
           : {}),
       },
-      orderBy: { id_penugasan: "desc" },
+      orderBy: { tgl_penugasan: "desc" },
       include: {
         pelanggan: {
           include: {
-            tarif: true, // <-- Menyertakan relasi TipeTarif (kode_tarif, nama_tarif)
+            tarif: true,
           },
         },
         unit: true,
