@@ -598,11 +598,11 @@ export const penggantianWmRepository = {
         const lockedPenugasan = await tx.$queryRaw<
           Array<{ id_penugasan: string }>
         >`
-          SELECT id_penugasan
-          FROM penugasan
-          WHERE id_penugasan = ${initialBap.id_penugasan}
-          FOR UPDATE
-        `;
+        SELECT id_penugasan
+        FROM penugasan
+        WHERE id_penugasan = ${initialBap.id_penugasan}
+        FOR UPDATE
+      `;
 
         if (lockedPenugasan.length === 0) {
           return { kind: "PENUGASAN_NOT_FOUND" as const };
@@ -666,11 +666,11 @@ export const penggantianWmRepository = {
         // Kunci unit agar pemakaian stok oleh teknisi lain pada unit
         // yang sama dilakukan secara bergantian.
         const lockedUnit = await tx.$queryRaw<Array<{ id_unit: string }>>`
-          SELECT id_unit
-          FROM unit
-          WHERE id_unit = ${penugasan.id_unit}
-          FOR UPDATE
-        `;
+        SELECT id_unit
+        FROM unit
+        WHERE id_unit = ${penugasan.id_unit}
+        FOR UPDATE
+      `;
 
         if (lockedUnit.length === 0) {
           return { kind: "UNIT_NOT_FOUND" as const };
@@ -693,6 +693,12 @@ export const penggantianWmRepository = {
             kind: "NO_SERI_WM_BARU_ALREADY_EXISTS" as const,
           };
         }
+
+        // GPS opsional. Jika koordinat tersedia, timestamp dibuat server.
+        const hasGps =
+          input.latitude !== undefined &&
+          input.longitude !== undefined &&
+          input.accuracy !== undefined;
 
         // Bentuk data BAP sebelum disimpan.
         const candidateBap = {
@@ -717,8 +723,7 @@ export const penggantianWmRepository = {
           return { kind: "STOK_WM_TIDAK_CUKUP" as const };
         }
 
-        // Simpan merek dan data WM baru.
-        // BAP yang masuk tahap ini langsung dihitung sebagai WM terpakai.
+        // Simpan data WM baru dan lokasi jika tersedia.
         const data = await tx.penggantianWm.update({
           where: {
             id_penggantian: idPenggantian,
@@ -729,6 +734,12 @@ export const penggantianWmRepository = {
             stand_awal_wm_baru: input.stand_awal_wm_baru,
             path_image_wm_baru: pathImageWmBaru,
             tgl_penggantian: input.tgl_penggantian,
+
+            // GPS opsional
+            latitude: hasGps ? input.latitude! : null,
+            longitude: hasGps ? input.longitude! : null,
+            accuracy: hasGps ? input.accuracy! : null,
+            lokasi_diambil_pada: hasGps ? new Date() : null,
 
             tahap_penggantian: "menunggu_validasi",
             status_validasi: "menunggu",
