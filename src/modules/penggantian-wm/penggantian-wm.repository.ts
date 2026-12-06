@@ -515,16 +515,12 @@ export const penggantianWmRepository = {
       }
 
       if (input.no_seri_wm_lama) {
+        // Nomor seri WM lama hanya diperiksa pada kolom no_seri_wm_lama.
+        // Tidak melakukan cross-check terhadap kolom no_seri_wm_baru,
+        // karena WM baru dari BAP sebelumnya dapat menjadi WM lama berikutnya.
         const existingSerial = await tx.penggantianWm.findFirst({
           where: {
-            OR: [
-              {
-                no_seri_wm_lama: input.no_seri_wm_lama,
-              },
-              {
-                no_seri_wm_baru: input.no_seri_wm_lama,
-              },
-            ],
+            no_seri_wm_lama: input.no_seri_wm_lama,
           },
           select: {
             id_penggantian: true,
