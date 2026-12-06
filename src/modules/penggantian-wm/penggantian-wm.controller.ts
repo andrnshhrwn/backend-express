@@ -12,6 +12,26 @@ import type {
   ListPenggantianWmQuery,
 } from "./penggantian-wm.validator.js";
 
+// =====================================================
+// TIPE FILE HASIL UPLOAD SUPABASE
+// =====================================================
+
+interface UploadedStorageFile {
+  fieldname: string;
+  path: string;
+  publicUrl: string | null;
+  contentType: string;
+  size: number;
+}
+
+type RequestWithUploadedStorageFiles = Request & {
+  uploadedStorageFiles?: UploadedStorageFile[];
+};
+
+// =====================================================
+// HELPER
+// =====================================================
+
 function getParamId(req: Request, key: string, message: string): string {
   const id = req.params[key];
 
@@ -22,25 +42,48 @@ function getParamId(req: Request, key: string, message: string): string {
   return id;
 }
 
-function getUploadedFiles(req: Request) {
-  const files = req.files;
+function getUploadedStoragePath(
+  req: Request,
+  fieldname: string,
+): string | undefined {
+  const uploadedFiles = (
+    req as RequestWithUploadedStorageFiles
+  ).uploadedStorageFiles ?? [];
 
-  if (!files || Array.isArray(files)) {
-    return {
-      fotoWmLama: undefined,
-      fotoWmBaru: undefined,
-    };
-  }
+  return uploadedFiles.find(
+    (file) => file.fieldname === fieldname,
+  )?.path;
+}
 
+function getUploadedStoragePaths(req: Request) {
   return {
-    fotoWmLama: files.foto_wm_lama?.[0],
-    fotoWmBaru: files.foto_wm_baru?.[0],
+    fotoWmLama: getUploadedStoragePath(req, "foto_wm_lama"),
+    fotoWmBaru: getUploadedStoragePath(req, "foto_wm_baru"),
   };
 }
 
 function hasPerbaikanData(input: PerbaikiPenggantianWmInput): boolean {
   return Object.values(input).some((value) => value !== undefined);
 }
+
+function ensureUploadedStoragePath(
+  path: string | undefined,
+  fieldname: string,
+): string {
+  if (!path) {
+    throw new AppError(
+      500,
+      "SUPABASE_UPLOAD_RESULT_NOT_FOUND",
+      `Hasil upload Supabase untuk ${fieldname} tidak ditemukan. Periksa urutan middleware upload.`,
+    );
+  }
+
+  return path;
+}
+
+// =====================================================
+// CONTROLLER
+// =====================================================
 
 export const penggantianWmController = {
   async getAll(req: Request, res: Response, next: NextFunction) {
@@ -98,7 +141,10 @@ export const penggantianWmController = {
     }
   },
 
+  // =====================================================
   // TAHAP 1: DATA WM LAMA
+  // =====================================================
+
   async submitDataWmLama(req: Request, res: Response, next: NextFunction) {
     try {
       if (!req.user) {
@@ -111,9 +157,7 @@ export const penggantianWmController = {
         "ID penugasan tidak valid.",
       );
 
-      const fotoWmLama = req.file;
-
-      if (!fotoWmLama) {
+      if (!req.file) {
         throw new AppError(
           400,
           "FOTO_WM_LAMA_REQUIRED",
@@ -121,9 +165,12 @@ export const penggantianWmController = {
         );
       }
 
-      const input = req.body as SubmitDataWmLamaInput;
+      const pathImageWmLama = ensureUploadedStoragePath(
+        getUploadedStoragePath(req, "foto_wm_lama"),
+        "foto_wm_lama",
+      );
 
-      const pathImageWmLama = `/uploads/penggantian-wm/${fotoWmLama.filename}`;
+      const input = req.body as SubmitDataWmLamaInput;
 
       const data = await penggantianWmService.submitDataWmLama(
         idPenugasan,
@@ -142,7 +189,10 @@ export const penggantianWmController = {
     }
   },
 
+  // =====================================================
   // TAHAP 2: SELESAIKAN PEMASANGAN WM BARU
+  // =====================================================
+
   async selesaikan(req: Request, res: Response, next: NextFunction) {
     try {
       if (!req.user) {
@@ -151,9 +201,7 @@ export const penggantianWmController = {
 
       const idPenggantian = getParamId(req, "id", "ID BAP tidak valid.");
 
-      const fotoWmBaru = req.file;
-
-      if (!fotoWmBaru) {
+      if (!req.file) {
         throw new AppError(
           400,
           "FOTO_WM_BARU_REQUIRED",
@@ -161,9 +209,12 @@ export const penggantianWmController = {
         );
       }
 
-      const input = req.body as SelesaikanPenggantianWmInput;
+      const pathImageWmBaru = ensureUploadedStoragePath(
+        getUploadedStoragePath(req, "foto_wm_baru"),
+        "foto_wm_baru",
+      );
 
-      const pathImageWmBaru = `/uploads/penggantian-wm/${fotoWmBaru.filename}`;
+      const input = req.body as SelesaikanPenggantianWmInput;
 
       const data = await penggantianWmService.selesaikan(
         idPenggantian,
@@ -182,7 +233,10 @@ export const penggantianWmController = {
     }
   },
 
+  // =====================================================
   // PERBAIKAN DAN PENGAJUAN ULANG BAP
+  // =====================================================
+
   async perbaiki(req: Request, res: Response, next: NextFunction) {
     try {
       if (!req.user) {
@@ -191,7 +245,10 @@ export const penggantianWmController = {
 
       const idPenggantian = getParamId(req, "id", "ID BAP tidak valid.");
 
-      const { fotoWmLama, fotoWmBaru } = getUploadedFiles(req);
+      const {
+        fotoWmLama,
+        fotoWmBaru,
+      } = getUploadedStoragePaths(req);
 
       const input = req.body as PerbaikiPenggantianWmInput;
 
@@ -203,19 +260,11 @@ export const penggantianWmController = {
         );
       }
 
-      const pathImageWmLama = fotoWmLama
-        ? `/uploads/penggantian-wm/${fotoWmLama.filename}`
-        : undefined;
-
-      const pathImageWmBaru = fotoWmBaru
-        ? `/uploads/penggantian-wm/${fotoWmBaru.filename}`
-        : undefined;
-
       const data = await penggantianWmService.perbaiki(
         idPenggantian,
         input,
-        pathImageWmLama,
-        pathImageWmBaru,
+        fotoWmLama,
+        fotoWmBaru,
         req.user.id_user,
       );
 
