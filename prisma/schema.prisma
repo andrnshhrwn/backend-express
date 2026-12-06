@@ -197,6 +197,12 @@ model PenggantianWm {
   status_validasi   StatusValidasi?
   catatan_validasi  String?          @db.Text
 
+  // Data lokasi pemasangan WM baru
+  latitude            Decimal?  @db.Decimal(10, 7)
+  longitude           Decimal?  @db.Decimal(10, 7)
+  accuracy             Float?
+  lokasi_diambil_pada DateTime? @db.Timestamp(0)
+
   penugasan Penugasan @relation(fields: [id_penugasan], references: [id_penugasan])
   teknisi   User      @relation("PenggantianTeknisi", fields: [id_teknisi], references: [id_user])
   merk      MerkWm?   @relation(fields: [id_merk], references: [id_merk])
