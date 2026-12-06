@@ -15,7 +15,7 @@ export const penugasanRepository = {
           ? { id_teknisi: scope.id_teknisi }
           : {}),
       },
-      orderBy: { id_penugasan: "desc" },
+      orderBy: { tgl_penugasan: "desc" },
       include: {
         pelanggan: {
           include: {

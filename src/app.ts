@@ -37,10 +37,19 @@ app.use(
 app.use(express.json({ limit: "1mb" }));
 
 // Menyajikan file foto yang tersimpan di folder uploads
-app.use(
-  "/uploads",
-  express.static(path.resolve(process.cwd(), env.UPLOAD_DIR)),
-);
+// app.use(
+//   "/uploads",
+//   express.static(path.resolve(process.cwd(), env.UPLOAD_DIR)),
+// );
+
+import { fileURLToPath } from "node:url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const uploadPath = path.resolve(__dirname, "../uploads");
+
+app.use("/uploads", express.static(uploadPath));
 
 app.get("/health", (_req, res) => {
   return success(res, 200, {
